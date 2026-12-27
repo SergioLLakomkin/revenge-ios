@@ -18,6 +18,7 @@ struct RootView: View {
     @State private var sort: SortMode = .artist
     @State private var visible: [MPMediaItem] = []
     @State private var showPlayer = false
+    @State private var showEQ = false
 
     var body: some View {
         ZStack {
@@ -41,6 +42,7 @@ struct RootView: View {
             NowPlayingView()
                 .presentationDragIndicator(.hidden)
         }
+        .sheet(isPresented: $showEQ) { EQView() }
         .task { lib.start() }
         .onChange(of: lib.tracks) { rebuild() }
         .onChange(of: tab) { rebuild() }
@@ -56,16 +58,22 @@ struct RootView: View {
                     .font(.custom("Italiana-Regular", size: 14))
                     .tracking(3)
                     .foregroundStyle(.white.opacity(0.7))
-                Text("Revenge")
-                    .font(.custom("Gloock-Regular", size: 44))
-                    .foregroundStyle(Theme.blood)
-                    .shadow(color: Theme.blood.opacity(0.6), radius: 8)
+                DripLogo()
             }
             Spacer()
-            Text("\(lib.tracks.count) треков")
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.55))
-                .padding(.bottom, 8)
+            VStack(alignment: .trailing, spacing: 8) {
+                Button { showEQ = true } label: {
+                    Image(systemName: "slider.vertical.3")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 40, height: 40)
+                        .glass(14)
+                }
+                .buttonStyle(.plain)
+                Text("\(lib.tracks.count) треков")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .padding(.bottom, 10)
         }
         .padding(.top, 4)
     }
@@ -74,7 +82,7 @@ struct RootView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 pill("Вся музыка", icon: nil, active: tab == .all) { tab = .all }
-                pill("Избранное", icon: "heart.fill", active: tab == .favs) { tab = .favs }
+                pill("💔 Избранное", icon: nil, active: tab == .favs) { tab = .favs }
                 Button {
                     player.play(lib.tracks, shuffled: true)
                 } label: {
@@ -137,7 +145,7 @@ struct RootView: View {
                 ProgressView().tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if visible.isEmpty {
                 message(tab == .favs ? "Пока пусто" : "Ничего не найдено",
-                        tab == .favs ? "Нажмите на сердечко у трека." : "Попробуйте другой запрос.", action: false)
+                        tab == .favs ? "Нажмите на 💔 у трека." : "Попробуйте другой запрос.", action: false)
             } else {
                 ScrollView {
                     LazyVStack(spacing: 0) {
@@ -212,8 +220,10 @@ struct TrackRow: View {
             }
             Spacer(minLength: 0)
             Button { favs.toggle(item) } label: {
-                Image(systemName: favs.has(item) ? "heart.fill" : "heart")
-                    .foregroundStyle(favs.has(item) ? Theme.pink : .white.opacity(0.3))
+                Text("💔")
+                    .font(.title3)
+                    .saturation(favs.has(item) ? 1 : 0)
+                    .opacity(favs.has(item) ? 1 : 0.3)
                     .frame(width: 36, height: 36)
             }
             .buttonStyle(.plain)

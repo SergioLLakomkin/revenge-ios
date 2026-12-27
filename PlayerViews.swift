@@ -77,9 +77,65 @@ struct SeekBar: View {
     }
 }
 
+struct EQView: View {
+    @EnvironmentObject var player: PlayerModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            Backdrop()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack {
+                        Text("Эквалайзер").font(.title2.bold())
+                        Spacer()
+                        Button("Закрыть") { dismiss() }.tint(Theme.cyan)
+                    }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(EQ.presets, id: \.name) { p in
+                                let on = player.eqPreset == p.name
+                                Button { player.setPreset(p.name) } label: {
+                                    Text(p.name)
+                                        .font(.subheadline.weight(.semibold))
+                                        .padding(.horizontal, 14).padding(.vertical, 9)
+                                        .background(on ? AnyShapeStyle(Theme.cyan.opacity(0.22)) : AnyShapeStyle(.white.opacity(0.07)), in: Capsule())
+                                        .overlay(Capsule().strokeBorder(on ? Theme.cyan : .white.opacity(0.15), lineWidth: 1))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    VStack(spacing: 6) {
+                        ForEach(0..<9, id: \.self) { i in
+                            HStack(spacing: 10) {
+                                Text(EQ.labels[i]).font(.caption.weight(.bold)).frame(width: 34, alignment: .leading)
+                                Slider(value: Binding(get: { Double(player.eqGains[i]) },
+                                                      set: { player.setGain(i, Float($0)) }),
+                                       in: -12...12, step: 1)
+                                    .tint(Theme.cyan)
+                                Text((player.eqGains[i] > 0 ? "+" : "") + "\(Int(player.eqGains[i])) dB")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.white.opacity(0.6))
+                                    .frame(width: 58, alignment: .trailing)
+                            }
+                        }
+                    }
+                    .padding(16)
+                    .glass(22)
+                    Text(player.eqPreset.isEmpty ? "Пользовательская настройка" : player.eqPreset)
+                        .font(.footnote).foregroundStyle(.white.opacity(0.5))
+                }
+                .padding(20)
+            }
+        }
+    }
+}
+
 struct NowPlayingView: View {
     @EnvironmentObject var player: PlayerModel
     @EnvironmentObject var favs: Favs
+    @State private var showEQ = false
 
     var body: some View {
         ZStack {
@@ -96,9 +152,10 @@ struct NowPlayingView: View {
                         }
                         Spacer()
                         Button { favs.toggle(item) } label: {
-                            Image(systemName: favs.has(item) ? "heart.fill" : "heart")
-                                .font(.title2)
-                                .foregroundStyle(favs.has(item) ? Theme.pink : .white.opacity(0.6))
+                            Text("💔")
+                                .font(.title)
+                                .saturation(favs.has(item) ? 1 : 0)
+                                .opacity(favs.has(item) ? 1 : 0.35)
                         }
                     }
                     .padding(.horizontal, 28)
@@ -106,10 +163,18 @@ struct NowPlayingView: View {
                         .padding(.horizontal, 28)
                     controls
                     speed
+                    Button { showEQ = true } label: {
+                        Label("Эквалайзер", systemImage: "slider.vertical.3")
+                            .font(.subheadline.weight(.semibold))
+                            .padding(.horizontal, 16).padding(.vertical, 10)
+                            .glass(16)
+                    }
+                    .buttonStyle(.plain)
                     Spacer(minLength: 0)
                 }
             }
         }
+        .sheet(isPresented: $showEQ) { EQView() }
     }
 
     private var controls: some View {
